@@ -15,6 +15,9 @@ Choices that matter for cost attribution:
     through serverless metering, not WAREHOUSE_METERING_HISTORY, so they are out of scope here.
   - Metered hours with zero compute credits are kept: queries in them are costed at zero instead of going missing.
     DDL and metadata statements (CREATE USER, GRANT, SHOW) report the session's warehouse but run in cloud services.
+  - Only queries that ran on a warehouse cluster (CLUSTER_NUMBER is set) are costed. QUERY_HISTORY also names the
+    session's warehouse on statements answered by cloud services alone (USE, SHOW, DESCRIBE, result-cache SELECTs):
+    they have no cluster and no size, can run while the warehouse is suspended, and used no warehouse credits.
   - Users with no team in config/user_team.csv are kept and shown as "unmapped", never dropped.
 """
 from __future__ import annotations
@@ -37,6 +40,7 @@ select query_id, user_name, role_name, warehouse_name,
        execution_time, query_tag, bytes_scanned
 from snowflake.account_usage.query_history
 where warehouse_name is not null
+  and cluster_number is not null
   and warehouse_name not like 'COMPUTE_SERVICE_WH_%'
   and execution_time > 0
   and execution_status in ('SUCCESS', 'FAIL')
